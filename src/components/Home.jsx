@@ -10,6 +10,8 @@ import { BsEyeFill, BsEyeSlashFill } from 'react-icons/bs';
 // import lotus from '../assets/lotus-small.jpeg';
 import web3 from '../assets/1b2web3.jpg';
 
+import { nextFromUrl } from '../services/platform';
+
 const Home = () => {
   const navigate = useNavigate();
 
@@ -37,7 +39,7 @@ const Home = () => {
         .then((user) => {
           localStorage.setItem('userEmail', user.user.email);
           localStorage.setItem('authenticated', true);
-          navigate('/dashboard');
+          navigate(nextFromUrl() || '/dashboard');
         })
         .catch((error) => {
           setToastVariant('alert-error');
