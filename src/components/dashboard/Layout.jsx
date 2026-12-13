@@ -1,5 +1,5 @@
-import React from 'react';
-import { getCurrentUser } from '../../firebase';
+import React, { useEffect, useState } from 'react';
+import useAuthUser from '../../hooks/useAuthUser';
 import { useNavigate, Link } from 'react-router-dom';
 import DashboardHeader from './DashboardHeader';
 import { LogoutButton } from '../common/LogoutButton';
@@ -9,17 +9,28 @@ import logo from '../../assets/1billweb3logo.png';
 // import styles from '../../styles';
 
 const Layout = ({ children }) => {
-  const user = getCurrentUser();
-
+  // Wait for Firebase to restore the session — otherwise a page refresh bounces you to /login
+  const { user, ready } = useAuthUser();
   const navigate = useNavigate();
+  const [isAdmin, setIsAdmin] = useState(false);
 
-  // const auth = sessionStorage.getItem('authenticated');
+  useEffect(() => {
+    if (ready && !user) navigate('/login');
+  }, [ready, user, navigate]);
 
-  // console.log(user)
+  useEffect(() => {
+    if (!user) return;
+    user.getIdTokenResult().then((t) => setIsAdmin(!!(t.claims && t.claims.admin))).catch(() => {});
+  }, [user]);
 
-  if (user === null) {
-    navigate('/login');
+  if (!ready) {
+    return (
+      <div className='min-h-[100dvh] flex items-center justify-center bg-base-100'>
+        <span className='loading loading-spinner loading-lg text-primary' />
+      </div>
+    );
   }
+  if (!user) return null;
 
   return (
     <div className='drawer md:drawer-open bg-base-200 min-h-[100dvh]'>
@@ -65,6 +76,11 @@ const Layout = ({ children }) => {
               </details>
             </li>
           ))}
+          {isAdmin && (
+            <li className='mt-4'>
+              <Link to='/admin' className='font-bold text-primary'>Admin panel</Link>
+            </li>
+          )}
           <li className='mt-10'>
             <hr className='h-4' />
           </li>

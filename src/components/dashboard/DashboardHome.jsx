@@ -117,7 +117,10 @@ const DashboardHome = () => {
           {dashboardAccordionList.map((module, index) => (
             <div key={module.id} className='collapse collapse-arrow bg-base-200 w-full'>
               <input type='radio' name='my-accordion-3' />
-              <div className='collapse-title text-lg sm:text-xl font-medium min-h-[52px]'>{module.title}</div>
+              <div className='collapse-title min-h-[64px] flex flex-col justify-center pr-12'>
+                <span className='text-xs uppercase tracking-wide opacity-60'>{module.title}</span>
+                <span className='text-base sm:text-lg font-semibold leading-snug'>{module.heading}</span>
+              </div>
               <div className='collapse-content bg-base-100'>
                 <ul>
                   <li
