@@ -139,7 +139,7 @@ const DashboardHome = () => {
                         )
                       }
                     >
-                      Take Metaverse Class
+                      Take Quest
                     </p>
                     {metaProgress < index ? (
                       <BsLockFill />
