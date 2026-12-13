@@ -48,6 +48,7 @@ const Game = () => {
   const [showVideo, setShowVideo] = useState(false);
 
   const moduleContent = dashboardAccordionList.find((m) => m.id === moduleNumber)?.content;
+  const moduleHeading = dashboardAccordionList.find((m) => m.id === moduleNumber)?.heading;
 
   const questionLength = questions.length;
 
@@ -250,16 +251,23 @@ const Game = () => {
         <img src={logo} className='h-20 w-20 rounded-full' alt='1Bill2Web3' />
       </div>
 
-      <h2 className='text-center font-bold text-2xl my-4'>Module {moduleNumber}</h2>
+      <h2 className='text-center font-bold text-2xl mt-4'>Module {moduleNumber}</h2>
+      {moduleHeading && (
+        <p className='text-center mt-1 mb-3'>
+          <span className='text-gradient inline-block font-poppins font-semibold text-lg sm:text-xl leading-snug'>
+            {moduleHeading}
+          </span>
+        </p>
+      )}
 
       {moduleContent?.metaverse && (
         <div className='flex justify-center mb-2'>
           <button
             type='button'
             onClick={() => setShowVideo(true)}
-            className='flex items-center gap-1 text-sm opacity-70 hover:opacity-100 hover:text-primary min-h-[44px] px-3'
+            className='rewatch-btn'
           >
-            <AiOutlinePlayCircle className='text-sm' />
+            <AiOutlinePlayCircle className='text-xl' />
             Rewatch module video
           </button>
         </div>
