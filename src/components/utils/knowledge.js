@@ -12,7 +12,7 @@ export const BUILT_IN_FAQS = [
     keywords: ['how', 'work', 'works', 'start', 'begin', 'getting started', 'platform', 'about', 'what is this'],
     question: 'How does the platform work?',
     answer:
-      'There are 9 modules. For each one: open the module on your dashboard, watch the short video (“Take Metaverse Class”), then take the module quiz. Finish all 9 and you can request your completion certificate and NFTs.',
+      'There are 9 modules. For each one: open the module on your dashboard, watch the short video (“Take Quest”), then take the module quiz. Finish all 9 and you can request your completion certificate and NFTs.',
   },
   {
     id: 'locked',
@@ -26,7 +26,7 @@ export const BUILT_IN_FAQS = [
     keywords: ['video', 'watch', 'class', 'metaverse class', 'not playing', 'wont play', 'buffering'],
     question: 'The video will not play',
     answer:
-      'Try a stable connection or switch from mobile data to Wi-Fi, then reopen the video from “Take Metaverse Class”. You can also rewatch any video from the top of its quiz page.',
+      'Try a stable connection or switch from mobile data to Wi-Fi, then reopen the video from “Take Quest”. You can also rewatch any video from the top of its quiz page.',
   },
   {
     id: 'wallet',

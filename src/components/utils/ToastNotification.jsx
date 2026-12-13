@@ -1,35 +1,20 @@
-import React, { useContext, useEffect } from 'react';
+import { useContext, useEffect } from 'react';
 import { AppContext } from '../../context/AppContext';
-import { AiOutlineCloseCircle } from 'react-icons/ai';
+import { showFromContext } from './notify';
 
+// Bridge: the app's older setToastContent/Variant/Open calls are rendered by the single
+// react-toastify system (see AppToastContainer) so every notification looks and behaves the same.
 const ToastNotification = () => {
-  const { toastOpen, toastContent, setToastOpen, toastVariant } = useContext(AppContext);
-
-  if (!toastOpen) {
-    return null;
-  }
+  const { toastOpen, toastContent, toastVariant, setToastOpen } = useContext(AppContext);
 
   useEffect(() => {
-    if (toastOpen) {
-      setTimeout(() => {
-        setToastOpen(!toastOpen);
-      }, 2500);
-    }
-  }, [toastOpen, setToastOpen]);
+    if (!toastOpen) return;
+    showFromContext(toastContent, toastVariant);
+    setToastOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toastOpen]);
 
-  return (
-    <div
-      className='toast toast-top toast-end cursor-pointer z-50'
-      onClick={() => setToastOpen(false)}
-    >
-      <div className={`alert ${toastVariant}`}>
-        <span>
-          <AiOutlineCloseCircle />
-        </span>
-        <span>{toastContent}</span>
-      </div>
-    </div>
-  );
+  return null;
 };
 
 export default ToastNotification;
