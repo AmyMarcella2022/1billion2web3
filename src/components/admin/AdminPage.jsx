@@ -534,26 +534,69 @@ const Admins = ({ admins, me }) => {
 const AdminPage = () => {
   const navigate = useNavigate();
   const { user, ready } = useAuthUser();
-  const [access, setAccess] = useState(null); // null | 'admin' | 'pending' | 'none'
+  const [access, setAccess] = useState(null); // { state, email, detail, note }
   const [tab, setTab] = useState('overview');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!ready) return;
-    if (!user) { navigate('/login'); return; }
-    getAdminState(user).then(setAccess);
-  }, [ready, user, navigate]);
+    if (!ready) return undefined;
+    if (!user) { navigate('/login?next=/admin'); return undefined; }
+    let cancelled = false;
+    (async () => {
+      let a = await getAdminState(user);
+      // On the admin list but permission not on this login yet → activate it automatically
+      if (a.state === 'pending') {
+        try {
+          await callAdmin('claimAdminAccess');
+          a = await getAdminState(user);
+        } catch (e) {
+          a = { ...a, note: e.code === 'functions/not-found' || e.code === 'functions/internal' || /NOT_FOUND|not found/i.test(e.message || '')
+            ? 'deploy' : (e.message || 'Could not activate admin access') };
+        }
+      }
+      if (!cancelled) setAccess(a);
+    })();
+    return () => { cancelled = true; };
+  }, [ready, user, navigate, attempt]);
 
   if (!ready || access === null) return <div style={{ ...C.page, padding: 24 }}>Checking access…</div>;
-  if (access !== 'admin') {
+  if (access.state !== 'admin') {
+    const email = access.email;
+    let title = 'Admins only';
+    let body = <>You’re signed in as <b>{email}</b>, which isn’t on the admin list.</>;
+    let how = (
+      <ol className='list-decimal pl-5 space-y-1 text-sm'>
+        <li>Firebase console → Firestore Database → <b>Start collection</b> → Collection ID <code>admins</code>.</li>
+        <li>Document ID: exactly <code>{email}</code> (all lowercase, no spaces). Add any field, e.g. <code>email</code> = the same address.</li>
+        <li>Make sure the backend functions are deployed (<code>firebase deploy --only functions</code>), then press “Try again” below.</li>
+      </ol>
+    );
+    if (access.detail === 'rules') {
+      title = 'Firestore rules need publishing';
+      body = <>The database refused to read the admin list (permission denied) for <b>{email}</b>.</>;
+      how = <p className='text-sm'>Publish the updated <code>firestore.rules</code> (it contains the <code>admins</code> block), then press “Try again”.</p>;
+    } else if (access.state === 'pending') {
+      title = 'Almost there';
+      body = <><b>{email}</b> is on the admin list, but admin access couldn’t be activated.</>;
+      how = access.note === 'deploy'
+        ? <p className='text-sm'>The backend function that activates admin access isn’t deployed yet. Run <code>firebase deploy --only functions</code> from your Firebase project folder, then press “Try again”.</p>
+        : <p className='text-sm'>{access.note || 'Log out, log back in, then try again.'}</p>;
+    } else if (access.state === 'error') {
+      title = 'Could not check access';
+      body = <>{access.detail}</>;
+      how = null;
+    }
     return (
       <div style={{ ...C.page, padding: 24 }}>
-        <h2 className='text-xl font-bold mb-2'>{access === 'pending' ? 'Almost there' : 'Admins only'}</h2>
-        <p className='mb-3'>
-          {access === 'pending'
-            ? 'You are on the admin list, but your admin permission hasn’t reached this login yet. Log out, log back in, and open /admin again. (If it still fails, the onAdminAdded function may not be deployed.)'
-            : 'Your account doesn’t have admin access.'}
-        </p>
-        <Link to='/dashboard' style={C.btn}>Back to dashboard</Link>
+        <div style={{ ...C.card, maxWidth: 560, margin: '0 auto' }} className='p-5 space-y-3'>
+          <h2 className='text-xl font-bold'>{title}</h2>
+          <p>{body}</p>
+          {how}
+          <div className='flex gap-2 flex-wrap'>
+            <button type='button' style={C.btn} onClick={() => { setAccess(null); setAttempt((n) => n + 1); }}>Try again</button>
+            <Link to='/dashboard' style={C.btnGhost}>Back to dashboard</Link>
+          </div>
+        </div>
       </div>
     );
   }
