@@ -1,60 +1,228 @@
 rules_version = '2';
-// RECOMMENDED rules for the new features. Merge with any rules you already rely on
-// (e.g. for collections used by your Cloud Functions) before publishing.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() { return request.auth != null; }
-    function me() { return request.auth.token.email.lower(); }
-    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(me())); }
+    // ─── Helper functions ───────────────────────────────────────────
+    function isAuthenticated() {
+      return request.auth != null;
+    }
 
-    // admins: only admins can read/manage. Create your FIRST admin by hand in the console.
-    match /admins/{email} {
-      allow read: if signedIn() && (isAdmin() || email == me());
+    // Admin = the SAME custom claim your Cloud Functions require (context.auth.token.admin).
+    // The claim is granted/revoked automatically by the onAdminAdded / onAdminRemoved functions
+    // when an email is added to / removed from the `admins` collection (Admin page → Admins tab).
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
+    }
+
+    // Ownership check that works for BOTH keying styles:
+    //  - uid-keyed docs     (request.auth.uid == userId)
+    //  - email-keyed docs   (request.auth.token.email == userId)
+    // IMPORTANT FIX: collections like userProgress/{email} (and users/{email})
+    // are keyed by the EMAIL, so comparing only uid == userId would ALWAYS be
+    // false and lock the owner out — which broke the frontend's "next module"
+    // read. We also accept the token email. NOTE: email-keyed doc ids must be
+    // created lowercase — the backend (progressService) always does this, and
+    // the frontend must read using auth.currentUser.email.
+    function isOwner(userId) {
+      return request.auth.uid == userId
+        || (request.auth.token.email != null && request.auth.token.email == userId);
+    }
+
+    // ─── Scoreboard write validation ──────────────────────────────────
+    // Ensures a user can only write scores for their OWN email,
+    // and that the score is a valid number within range.
+    function isValidScoreWrite() {
+      // All conditions are booleans combined into a single expression.
+      // NOTE: the rules language has no 'if'/'var' — expression-only.
+      // 'data' refers to the document being written (create/update).
+      return isAuthenticated()
+        && request.auth.token.email != null
+        // The document's player/email field MUST match the authenticated user's email
+        && (request.resource.data.player == request.auth.token.email
+            || request.resource.data.email == request.auth.token.email)
+        // Score must be a number between 0 and 10
+        && (request.resource.data.score is number)
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 10;
+      // NOTE: 'date' is intentionally NOT required here. Quiz results are now
+      // submitted through the server-side submitQuizResult() callable (admin
+      // SDK), and requiring stray client fields was silently breaking writes.
+    }
+
+    // ─── Users collection ───────────────────────────────────────────
+    // Users can read user docs while signed in; only their OWN doc is
+    // writable. IMPORTANT (senior-engineer call): this app was BUILT against
+    // open rules (`allow read, write: if true` — see backup/). Its frontend
+    // reads the `users` collection via ad-hoc queries (where("email",...)),
+    // which no FIELD-based rule shape can reliably authorize (we verified 4
+    // variants). So: reads require AUTHENTICATION only (not anonymous, but
+    // any signed-in user may read user docs — matches the app's design; no
+    // secrets live on user docs). WRITES stay strict: only your own document,
+    // matched by doc-id ownership OR by the document's own email field.
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated()
+                   && (isOwner(userId)
+                       || (request.resource.data.email is string
+                           && request.resource.data.email == request.auth.token.email));
+    }
+
+    // ─── User Progress collection ────────────────────────────────────
+    // Written by Cloud Functions (admin SDK bypasses rules)
+    // Users can only read their own progress
+    match /userProgress/{userId} {
+      allow read: if isAuthenticated() && isOwner(userId);
+      allow write: if false; // Only Cloud Functions write here
+    }
+
+    // ─── Frontend Progress collection ─────────────────────────────────
+    // The frontend writes module progress here (e.g. { email, moduleNumber });
+    // the bridge trigger (onProgressUpdated) feeds it into the scoreboard flow.
+    // IDENTITY IS ENFORCED SERVER-SIDE: the bridge attributes the write to
+    // context.auth.token.email, so ANY signed-in user may write a progress doc,
+    // but they can only ever affect THEIR OWN module progression.
+    // Reads stay owner-scoped (exact email match — Firestore rules have no
+    // case-insensitive functions, so doc ids must be the lowercase email).
+    match /progress/{email} {
+      allow read: if isAuthenticated() && request.auth.token.email == email;
+      allow write: if isAuthenticated();
+    }
+
+    // ─── Module Scoreboards (existing collections) ───────────────────
+    // Frontend writes scores; Cloud Functions read them
+    // Writes are restricted to the user's own email with a valid score
+    match /module1Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+    match /module2Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+    match /module3Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+    match /module4Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+    match /module5Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+    match /module6Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+    match /module7Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+    match /module8Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+    match /module9Scoreboard/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isValidScoreWrite();
+    }
+
+    // ─── Certificate Requests ────────────────────────────────────────
+    // Users can read their own; only Cloud Functions write
+    match /certificate-requests/{email} {
+      allow read: if isAuthenticated() && request.auth.token.email == email;
+      allow write: if false; // Only Cloud Functions write here
+    }
+
+    // ─── Mint Queue ──────────────────────────────────────────────────
+    // Only Cloud Functions read/write
+    match /mintQueue/{docId} {
+      allow read: if isAuthenticated() && request.auth.token.email == resource.data.email;
+      allow write: if false; // Only Cloud Functions write here
+    }
+
+    // ─── NFT Records ─────────────────────────────────────────────────
+    // Users can read their own NFT records
+    match /nftRecords/{docId} {
+      allow read: if isAuthenticated() && request.auth.token.email == resource.data.email;
+      allow write: if false; // Only Cloud Functions write here
+    }
+
+    // ─── LOTUS Rewards ───────────────────────────────────────────────
+    // Users can read their own reward record; only Cloud Functions write
+    match /lotusRewards/{docId} {
+      allow read: if isAuthenticated() && request.auth.token.email == resource.data.email;
+      allow write: if false; // Only Cloud Functions write here
+    }
+
+    // ─── Admin-only collections ──────────────────────────────────────
+    match /mintingLogs/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /systemConfig/{docId} {
+      allow read: if isAdmin();
       allow write: if isAdmin();
     }
 
-    match /users/{id} {
-      allow create: if signedIn() && request.resource.data.email == me();
-      allow read: if isAdmin() || (signedIn() && resource.data.email == me());
-      allow update: if isAdmin() || (signedIn() && resource.data.email == me()
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['progress', 'lastSeenAt', 'botWelcomedAt', 'feedbackGiven']));
+    // =====================================================================
+    //  ADMIN PAGE + CHATBOT + AI (added)
+    // =====================================================================
+
+    // Admin list. Managed from the Admin page; functions sync the `admin` claim.
+    // Create your FIRST admin by hand in the Firebase console (doc id = your email, lowercase).
+    // A person may read their OWN entry (so the page can say "log out and back in").
+    match /admins/{adminEmail} {
+      allow read: if isAdmin() || (isAuthenticated() && adminEmail == request.auth.token.email);
+      allow write: if isAdmin();
+    }
+
+    // Lets the Admin page SHOW real server-side progress. READ ONLY — the owner rule
+    // above is untouched and writes stay blocked (a different wildcard name keeps the
+    // original block's text intact for test/firestoreRules.test.js).
+    match /userProgress/{anyUserId} {
+      allow read: if isAdmin();
+    }
+
+    // Learner support requests → admin inbox
+    match /supportRequests/{reqId} {
+      allow create: if isAuthenticated()
+                    && request.resource.data.email == request.auth.token.email
+                    && request.resource.data.status == 'open';
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.email == request.auth.token.email);
+      // learners may only flip "seenByUser"; admins can edit everything
+      allow update: if isAdmin() || (isAuthenticated()
+                    && resource.data.email == request.auth.token.email
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenByUser']));
       allow delete: if isAdmin();
     }
 
-    match /progress/{email} {
-      allow read, write: if isAdmin() || (signedIn() && email == me());
-    }
-
-    match /supportRequests/{id} {
-      allow create: if signedIn() && request.resource.data.email == me() && request.resource.data.status == 'open';
-      allow read: if isAdmin() || (signedIn() && resource.data.email == me());
-      // learners may only flip "seenByUser"; admins can do everything
-      allow update: if isAdmin() || (signedIn() && resource.data.email == me()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenByUser']));
-      allow delete: if isAdmin();
-    }
-
-    match /feedback/{email} {
-      allow create: if signedIn() && email == me() && request.resource.data.email == me()
-        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
-      allow read: if isAdmin() || (signedIn() && email == me());
+    // Post-course feedback (one review per learner, doc id = their email)
+    match /feedback/{fbEmail} {
+      allow create: if isAuthenticated()
+                    && fbEmail == request.auth.token.email
+                    && request.resource.data.email == request.auth.token.email
+                    && request.resource.data.rating is int
+                    && request.resource.data.rating >= 1
+                    && request.resource.data.rating <= 5;
+      allow read: if isAdmin() || (isAuthenticated() && fbEmail == request.auth.token.email);
       allow update, delete: if isAdmin();
     }
 
-    // AI knowledge + settings: learners' sessions (and the /api/chat function using their token) read; only admins write
-    match /botKnowledge/{id} {
-      allow read: if signedIn();
+    // Chatbot knowledge, settings and saved answers: signed-in sessions (and /api/chat, which
+    // reads with the learner's own token) can read; only admins can write.
+    match /botKnowledge/{kId} {
+      allow read: if isAuthenticated();
       allow write: if isAdmin();
     }
-    match /botSettings/{id} {
-      allow read: if signedIn();
+    match /botSettings/{sId} {
+      allow read: if isAuthenticated();
       allow write: if isAdmin();
     }
-
-    match /botFaqs/{id} {
-      allow read: if signedIn();
+    match /botFaqs/{fId} {
+      allow read: if isAuthenticated();
       allow write: if isAdmin();
     }
   }

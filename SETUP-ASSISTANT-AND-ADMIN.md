@@ -34,3 +34,10 @@ prefix). Redeploy. Add knowledge in Admin → AI knowledge and test it there. `/
 Theme toggle: bottom-left on public pages, in the header on dashboard/quiz/admin. Choice is saved; default follows the device.
 Chatbot, admin, popups and all pages use theme tokens (`--qa-*` in index.css / daisyUI). Phones get a bottom-sheet chatbot,
 44px touch targets, 16px inputs (no iOS zoom), `100dvh` layouts and safe-area padding for notches.
+
+## Admin access — how it really works (no Vercel env var is used)
+Admin rights are NOT controlled by Vercel environment variables. They come from:
+1. a document in the Firestore collection `admins` whose ID is your login email (lowercase), and
+2. the backend functions (`onAdminAdded`, `claimAdminAccess`) turning that into the `admin` permission on your login.
+Open `/admin` while logged in: the page tells you which of these steps is missing and activates the permission automatically
+once the functions are deployed. A signed-in admin also sees an "Admin panel" link in the dashboard menu.
