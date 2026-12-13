@@ -226,3 +226,14 @@ img, video, svg { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+
+/* "Web3 Quest" heading: the pale cyan gradient is great on dark but disappears on light backgrounds.
+   Light mode gets a deeper teal→blue gradient with the same look & strong contrast. */
+:root[data-theme='light'] .text-gradient {
+  background: linear-gradient(90deg, #0e7490 0%, #0891b2 45%, #0369a1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
