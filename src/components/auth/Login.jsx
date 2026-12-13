@@ -12,6 +12,8 @@ import {
 // import lotus from '../../assets/lotus-small.jpeg';
 import web3 from '../../assets/1b2web3.jpg';
 
+import { nextFromUrl } from '../../services/platform';
+
 const Login = () => {
   const { setToastContent, setToastOpen, setToastVariant } = useContext(AppContext);
 
@@ -33,7 +35,7 @@ const Login = () => {
         localStorage.setItem('authenticated', true);
       })
       .then(() => {
-        navigate('/dashboard');
+        navigate(nextFromUrl() || '/dashboard');
       })
       .catch((error) => {
         setToastVariant('alert-error');
