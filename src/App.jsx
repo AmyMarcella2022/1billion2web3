@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { ToastContainer } from 'react-toastify';
+import AppToastContainer from './components/utils/AppToastContainer';
 import Rewards from './components/Rewards';
 import Home from './components/Home';
 import Game from './components/Game';
@@ -33,7 +33,7 @@ const FloatingThemeToggle = () => {
 function App() {
   return (
     <AppProvider>
-      <ToastContainer />
+      <AppToastContainer />
       <DisclaimerModal />
       <div className='w-full h-full overflow-x-hidden'>
         <BrowserRouter>

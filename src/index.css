@@ -224,7 +224,7 @@ img, video, svg { max-width: 100%; }
 .safe-top { padding-top: env(safe-area-inset-top); }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *:not(.Toastify__progress-bar), *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 
@@ -237,3 +237,96 @@ img, video, svg { max-width: 100%; }
   -webkit-text-fill-color: transparent;
   color: transparent;
 }
+
+
+/* =====================================================================
+   Notifications (react-toastify) — one look for every message in the app
+   ===================================================================== */
+:root, :root[data-theme='light'] {
+  --toast-success: #15803d;
+  --toast-error: #dc2626;
+  --toast-info: #0369a1;
+  --toast-warning: #b45309;
+}
+:root[data-theme='dark'] {
+  --toast-success: #4ade80;
+  --toast-error: #f87171;
+  --toast-info: #38bdf8;
+  --toast-warning: #fbbf24;
+}
+.Toastify__toast-container { z-index: 9999; font-family: 'Poppins', system-ui, sans-serif; }
+.Toastify__toast-container.Toastify__toast-container--top-center { top: max(0.75rem, env(safe-area-inset-top)); width: min(440px, calc(100vw - 1.5rem)); padding: 0; }
+
+.Toastify__toast-container .Toastify__toast {
+  --accent: var(--toast-info);
+  background: var(--qa-surface);
+  color: var(--qa-text);
+  border: 1px solid var(--qa-border);
+  border-left: 5px solid var(--accent);
+  border-radius: 16px;
+  padding: 12px 10px 12px 12px;
+  min-height: 64px;
+  margin-bottom: 0.6rem;
+  box-shadow: 0 14px 34px rgba(2, 6, 23, 0.28), 0 2px 8px rgba(2, 6, 23, 0.14);
+  align-items: center;
+  overflow: hidden;
+}
+.Toastify__toast-container .Toastify__toast--success { --accent: var(--toast-success); }
+.Toastify__toast-container .Toastify__toast--error { --accent: var(--toast-error); }
+.Toastify__toast-container .Toastify__toast--warning { --accent: var(--toast-warning); }
+.Toastify__toast-container .Toastify__toast--info,
+.Toastify__toast-container .Toastify__toast--default { --accent: var(--toast-info); }
+
+.Toastify__toast-container .Toastify__toast-body { padding: 0; margin: 0; align-items: center; }
+.Toastify__toast-container .Toastify__toast-icon {
+  width: 36px; height: 36px; flex: 0 0 36px;
+  margin-inline-end: 12px;
+  border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 18px;
+}
+.Toastify__toast-container .Toastify__toast-icon svg { fill: currentColor; width: 1em; height: 1em; }
+.app-toast-title { font-weight: 600; font-size: 0.95rem; line-height: 1.3; }
+.app-toast-desc { margin-top: 2px; font-size: 0.82rem; line-height: 1.35; color: var(--qa-muted); }
+
+.Toastify__toast-container .Toastify__close-button {
+  color: var(--qa-muted); opacity: 0.75; align-self: flex-start;
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 999px;
+}
+.Toastify__toast-container .Toastify__close-button:hover { opacity: 1; background: var(--qa-surface3); }
+.Toastify__toast-container .Toastify__progress-bar { height: 3px; background: var(--accent); opacity: 0.9; }
+
+.app-toast-spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-top-color: var(--accent);
+  animation: app-spin 0.8s linear infinite;
+}
+@keyframes app-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 480px) {
+  .Toastify__toast-container.Toastify__toast-container--top-center { left: 0; right: 0; margin: 0 auto; transform: none; }
+  .Toastify__toast-container .Toastify__toast { margin: 0 0 0.5rem; border-radius: 16px; }
+}
+
+/* "Rewatch module video" — clear and bold, but an outline pill so it never outshouts the quiz */
+.rewatch-btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  min-height: 44px; padding: 0 1.25rem;
+  border-radius: 999px;
+  font-weight: 700; font-size: 0.95rem; letter-spacing: 0.01em;
+  color: #0e7490;
+  border: 2px solid #0891b2;
+  background: rgba(8, 145, 178, 0.08);
+  transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+.rewatch-btn:hover { background: rgba(8, 145, 178, 0.16); box-shadow: 0 0 0 4px rgba(8, 145, 178, 0.12); }
+.rewatch-btn:active { transform: scale(0.97); }
+:root[data-theme='dark'] .rewatch-btn {
+  color: #67e8f9;
+  border-color: rgba(103, 232, 249, 0.65);
+  background: rgba(103, 232, 249, 0.1);
+}
+:root[data-theme='dark'] .rewatch-btn:hover { background: rgba(103, 232, 249, 0.18); box-shadow: 0 0 0 4px rgba(103, 232, 249, 0.12); }

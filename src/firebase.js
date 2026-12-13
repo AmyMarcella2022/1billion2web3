@@ -19,7 +19,7 @@ import {
   signInWithEmailAndPassword,
   // onAuthStateChanged
 } from 'firebase/auth';
-import { toast } from 'react-toastify';
+import { notify } from './components/utils/notify';
 
 //Firebase configuration
 const firebaseConfig = {
@@ -111,11 +111,8 @@ const updateUserProgress = async (documentID, data) => {
     },
     { merge: true }
   )
-    .then(() => {
-      toast.success('User updated');
-    })
     .catch(() => {
-      toast.error('Error updating user');
+      notify.error('Couldn’t save your progress', 'Check your connection and try again.', { toastId: 'save-error' });
     });
 };
 
@@ -134,9 +131,9 @@ const updateProgress = async (progressData) => {
   try {
     await updateUserProgress(user.userId, progressData.moduleNumber);
     await setDoc(doc(db, 'progress', progressData.email), progressData);
-    toast.success('Progress Updated');
+    notify.success('Progress saved', 'Nice work — keep going!', { toastId: 'progress-saved' });
   } catch (error) {
-    toast.error('Error updating progress');
+    notify.error('Couldn’t save your progress', 'Check your connection and try again.', { toastId: 'save-error' });
   }
 };
 
