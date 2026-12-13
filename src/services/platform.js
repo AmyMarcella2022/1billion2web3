@@ -12,18 +12,32 @@ export { db, auth };
 export const norm = (email) => (email || '').trim().toLowerCase();
 
 /* ---------- admins ---------- */
-// 'admin' = has the custom claim your Cloud Functions require; 'pending' = listed in admins/ but
-// the claim has not reached this login yet (sign out and back in); 'none' = not an admin.
+// Returns { state, email, detail }:
+//   'admin'   – the login carries the `admin` permission your Cloud Functions require
+//   'pending' – email IS on the admins list but the permission isn't on this login yet
+//   'none'    – email is not on the admins list (detail 'rules' = Firestore rules not published)
+//   'error'   – could not read the session
 export const getAdminState = async (user) => {
+  const email = norm(user.email);
+  let tok;
   try {
-    const tok = await user.getIdTokenResult(true);
-    if (tok.claims && tok.claims.admin) return 'admin';
-    const snap = await getDoc(doc(db, 'admins', norm(user.email)));
-    return snap.exists() ? 'pending' : 'none';
+    tok = await user.getIdTokenResult(true);
   } catch (e) {
-    return 'none';
+    return { state: 'error', email, detail: e.message };
+  }
+  if (tok.claims && tok.claims.admin) return { state: 'admin', email };
+  try {
+    const snap = await getDoc(doc(db, 'admins', email));
+    return { state: snap.exists() ? 'pending' : 'none', email };
+  } catch (e) {
+    return { state: 'none', email, detail: e.code === 'permission-denied' ? 'rules' : e.message };
   }
 };
+
+// Only allow same-site paths as post-login redirects (blocks ?next=https://evil.com)
+export const safeNext = (value) => (typeof value === 'string' && /^\/[^/\\]/.test(value) ? value : null);
+export const nextFromUrl = () => safeNext(new URLSearchParams(window.location.search).get('next'));
+
 export const callAdmin = (name, data = {}) => httpsCallable(getFunctions(app), name)(data).then((r) => r.data);
 export const addAdmin = (email, addedBy) =>
   setDoc(doc(db, 'admins', norm(email)), { email: norm(email), addedBy, addedAt: serverTimestamp() });
