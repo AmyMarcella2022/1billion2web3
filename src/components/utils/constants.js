@@ -84,6 +84,7 @@ export const dashboardAccordionList = [
   {
     id: 1,
     title: 'Module 1',
+    heading: 'Web3 Mindset Reset',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeihb3vo3evqpbnbxhyyuei77c6si5bpw3dhi2i5pr45lmhxs5zjci4',
@@ -94,6 +95,7 @@ export const dashboardAccordionList = [
   {
     id: 2,
     title: 'Module 2',
+    heading: 'Web3 Blockchain Technology',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeif7agoiqsifrc5cgdp7sf5eyeaf4vj5ofb7jpciu3fwx7awqkp6by',
@@ -104,6 +106,7 @@ export const dashboardAccordionList = [
   {
     id: 3,
     title: 'Module 3',
+    heading: 'Web3 Privacy',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeih2zsot7oxw3xo53ea2ikgmjkrogdcgvqodc2wbihclwmzxy5phyy',
@@ -114,6 +117,7 @@ export const dashboardAccordionList = [
   {
     id: 4,
     title: 'Module 4',
+    heading: 'Web3 Cryptocurrency',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeie2tapwlehknlfk44ix632bnkjq6f6f43jcrryvpmzvfj32cmcd5y',
@@ -124,6 +128,7 @@ export const dashboardAccordionList = [
   {
     id: 5,
     title: 'Module 5',
+    heading: 'Web3 DAO',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeihc64v2r3nquhlesrlmao3vzttvufhiqjz6yb5ihenmu745lk3anm',
@@ -134,6 +139,7 @@ export const dashboardAccordionList = [
   {
     id: 6,
     title: 'Module 6',
+    heading: 'Web3 NFTs',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeibd4c3ljpelpqal3a5kzqo6d3ghnsuz6sislsdvbjogkhqmjlieae',
@@ -144,6 +150,7 @@ export const dashboardAccordionList = [
   {
     id: 7,
     title: 'Module 7',
+    heading: 'Web3 Smart Contract',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeiaycphwurmy7a4ro5rzljl5umbjwg7qermi5m4kwjrjk4ef5tksia',
@@ -154,6 +161,7 @@ export const dashboardAccordionList = [
   {
     id: 8,
     title: 'Module 8',
+    heading: 'What Is a Metaverse?',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeib63kftgtjtouar2lo7kjwx2cliopalsgubj2pgfb7oqlr4lpqhby',
@@ -164,6 +172,7 @@ export const dashboardAccordionList = [
   {
     id: 9,
     title: 'Module 9',
+    heading: 'Web3 Gaming',
     content: {
       metaverse:
         'https://coral-fantastic-worm-816.mypinata.cloud/ipfs/bafybeiae7gjkyp4jx6t5ktdzrgrefwow2s3evdteeedcgqxwz5h3zbtphe',
