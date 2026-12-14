@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import useAuthUser from '../../hooks/useAuthUser';
+import { isOnAdminList } from '../../services/platform';
 import { useNavigate, Link } from 'react-router-dom';
 import DashboardHeader from './DashboardHeader';
 import { LogoutButton } from '../common/LogoutButton';
@@ -20,7 +21,11 @@ const Layout = ({ children }) => {
 
   useEffect(() => {
     if (!user) return;
-    user.getIdTokenResult().then((t) => setIsAdmin(!!(t.claims && t.claims.admin))).catch(() => {});
+    user
+      .getIdTokenResult()
+      .then((t) => (t.claims && t.claims.admin ? true : isOnAdminList(user.email)))
+      .then(setIsAdmin)
+      .catch(() => {});
   }, [user]);
 
   if (!ready) {
