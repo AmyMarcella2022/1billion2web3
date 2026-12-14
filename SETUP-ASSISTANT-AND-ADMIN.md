@@ -41,3 +41,13 @@ Admin rights are NOT controlled by Vercel environment variables. They come from:
 2. the backend functions (`onAdminAdded`, `claimAdminAccess`) turning that into the `admin` permission on your login.
 Open `/admin` while logged in: the page tells you which of these steps is missing and activates the permission automatically
 once the functions are deployed. A signed-in admin also sees an "Admin panel" link in the dashboard menu.
+
+## Admin login WITHOUT Cloud Functions (current default)
+Access = your email is a document in the Firestore `admins` collection AND your email is verified. This is enforced by
+the Firestore rules (`isAdmin()` in firestore.rules), so it is secure and needs no backend deploy:
+1. Publish `firestore.rules` (Firebase console → Firestore Database → Rules → paste → Publish).
+2. Make sure `admins/<your-email-lowercase>` exists (console).
+3. Open `/admin` → press "Send verification email" → tap the link in the email → "I've verified — continue".
+Works without functions: overview, users, support inbox, feedback, AI knowledge, saved answers, admin list.
+Needs the deployed functions (backend admin permission): Minting & LOTUS tab, wallet fix, manual mint/retry actions.
+(Deploying functions is still required for the Module NFT minting fix itself.)

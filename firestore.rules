@@ -7,11 +7,19 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Admin = the SAME custom claim your Cloud Functions require (context.auth.token.admin).
-    // The claim is granted/revoked automatically by the onAdminAdded / onAdminRemoved functions
-    // when an email is added to / removed from the `admins` collection (Admin page → Admins tab).
+    // Admin = EITHER
+    //   (a) the `admin` custom claim (granted by the optional Cloud Functions), OR
+    //   (b) the signed-in, EMAIL-VERIFIED user's email is listed in the `admins` collection
+    //       (document id = the email, lowercase).
+    // (b) needs no backend at all. The verified-email requirement stops a stranger from signing up with an
+    // admin's address before the real owner has registered. Only admins can edit the `admins` list; create the
+    // very first entry by hand in the Firebase console (the console is not subject to these rules).
     function isAdmin() {
-      return isAuthenticated() && request.auth.token.admin == true;
+      return isAuthenticated() && (
+        request.auth.token.admin == true
+        || (request.auth.token.email_verified == true
+            && exists(/databases/$(database)/documents/admins/$(request.auth.token.email)))
+      );
     }
 
     // Ownership check that works for BOTH keying styles:
