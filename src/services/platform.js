@@ -2,7 +2,7 @@ import {
   collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   query, where, onSnapshot, serverTimestamp,
 } from 'firebase/firestore';
-import { onAuthStateChanged, sendPasswordResetEmail } from 'firebase/auth';
+import { onAuthStateChanged, sendPasswordResetEmail, sendEmailVerification } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db, auth, app } from '../firebase';
 
@@ -12,25 +12,46 @@ export { db, auth };
 export const norm = (email) => (email || '').trim().toLowerCase();
 
 /* ---------- admins ---------- */
-// Returns { state, email, detail }:
-//   'admin'   – the login carries the `admin` permission your Cloud Functions require
-//   'pending' – email IS on the admins list but the permission isn't on this login yet
-//   'none'    – email is not on the admins list (detail 'rules' = Firestore rules not published)
-//   'error'   – could not read the session
+// Admin access works WITHOUT any Cloud Function:
+//   admin = (email is on the admins/{email} list) AND (email is verified)   ← enforced by Firestore rules
+// If the backend functions are deployed, the login also receives the `admin` permission (hasClaim), which
+// the minting tools use. Returns { state, email, hasClaim, detail }:
+//   'admin'  – allowed in
+//   'verify' – on the admin list but the email isn't verified yet
+//   'none'   – not on the admin list (detail 'rules' = Firestore rules not published)
+//   'error'  – could not read the session
 export const getAdminState = async (user) => {
   const email = norm(user.email);
+  try {
+    await user.reload(); // pick up a freshly verified email
+  } catch (e) {
+    /* offline — continue with the cached user */
+  }
   let tok;
   try {
     tok = await user.getIdTokenResult(true);
   } catch (e) {
     return { state: 'error', email, detail: e.message };
   }
-  if (tok.claims && tok.claims.admin) return { state: 'admin', email };
+  const claims = tok.claims || {};
+  if (claims.admin) return { state: 'admin', email, hasClaim: true };
+  let listed = false;
   try {
-    const snap = await getDoc(doc(db, 'admins', email));
-    return { state: snap.exists() ? 'pending' : 'none', email };
+    listed = (await getDoc(doc(db, 'admins', email))).exists();
   } catch (e) {
     return { state: 'none', email, detail: e.code === 'permission-denied' ? 'rules' : e.message };
+  }
+  if (!listed) return { state: 'none', email };
+  if (!claims.email_verified) return { state: 'verify', email };
+  return { state: 'admin', email, hasClaim: false };
+};
+
+export const sendVerify = (user) => sendEmailVerification(user);
+export const isOnAdminList = async (email) => {
+  try {
+    return (await getDoc(doc(db, 'admins', norm(email)))).exists();
+  } catch (e) {
+    return false;
   }
 };
 
