@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import useAuthUser from '../../hooks/useAuthUser';
@@ -6,7 +6,7 @@ import ThemeToggle from '../common/ThemeToggle';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../firebase';
 import {
-  db, collection, onSnapshot, getAdminState, callAdmin, addAdmin, removeAdmin,
+  db, collection, onSnapshot, getAdminState, sendVerify, callAdmin, addAdmin, removeAdmin,
   sendReset, updateSupportRequest, deleteSupportRequest, addFaq, deleteFaq,
   fmtDate, tsToDate, norm, saveKnowledge, deleteKnowledge, saveBotSettings,
 } from '../../services/platform';
@@ -21,6 +21,16 @@ const C = { // fixed light palette so the admin area is readable regardless of d
   btnDanger: { backgroundColor: 'var(--qa-danger)', color: '#fff', borderRadius: 8, padding: '8px 14px', fontWeight: 600, minHeight: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
   muted: { color: 'var(--qa-muted)' },
 };
+
+// hasClaim = the login also carries the backend `admin` permission (granted once the Firebase functions are
+// deployed). Everything on this page except the minting tools works without it.
+const AdminCtx = createContext({ hasClaim: false });
+const NeedsBackend = ({ what }) => (
+  <div className='p-3 text-sm rounded-lg' style={{ background: 'var(--qa-warn-bg)', color: 'var(--qa-warn-text)', border: '1px solid var(--qa-warn-border)' }}>
+    <b>{what}</b> need the backend admin permission, which is granted once the Firebase functions are deployed
+    (<code>firebase deploy --only functions</code>). Everything else on this page already works.
+  </div>
+);
 
 const csvDownload = (name, rows) => {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -112,6 +122,7 @@ const Pre = ({ data }) => (
 );
 
 const UserEditor = ({ u, onClose }) => {
+  const { hasClaim } = useContext(AdminCtx);
   const [wallet, setWallet] = useState(u.walletAddress || '');
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState(null);
@@ -153,18 +164,19 @@ const UserEditor = ({ u, onClose }) => {
           <div className='text-xs' style={C.muted}>Progress is read-only here: it is written only by the quiz → scoreboard → minting pipeline, so it can’t be edited by hand.</div>
         </div>
 
+        {!hasClaim && <NeedsBackend what='Wallet fixes and minting actions' />}
         <label className='block text-sm font-semibold'>Wallet address (OP Sepolia)
           <input style={C.input} value={wallet} onChange={(e) => setWallet(e.target.value)} placeholder='0x…' />
         </label>
-        <button type='button' disabled={busy} style={C.btn} onClick={() => run(() => callAdmin('adminSetWallet', { email: u.email, walletAddress: wallet.trim() }), 'Wallet updated')}>Save wallet (validated)</button>
+        <button type='button' disabled={busy || !hasClaim} style={C.btn} onClick={() => run(() => callAdmin('adminSetWallet', { email: u.email, walletAddress: wallet.trim() }), 'Wallet updated')}>Save wallet (validated)</button>
         <hr />
         <div className='text-sm font-semibold'>Minting & rewards</div>
         <div className='flex gap-2 flex-wrap'>
-          <button type='button' disabled={busy} style={C.btnGhost} onClick={() => call('getUserProgressAdmin', 'Full status')}>Full status</button>
-          <button type='button' disabled={busy} style={C.btnGhost} onClick={() => call('getLotusRewardStatus', 'LOTUS status')}>LOTUS status</button>
-          <button type='button' disabled={busy} style={C.btnGhost} onClick={() => call('resetMintStarted', 'Reset “Mint All” lock', `Let ${u.email} press “Mint All” again?`)}>Reset “Mint All” lock</button>
-          <button type='button' disabled={busy} style={C.btnGhost} onClick={() => call('retryLotusReward', 'Retry LOTUS', `Retry the LOTUS reward for ${u.email}?`)}>Retry LOTUS</button>
-          <button type='button' disabled={busy} style={C.btnDanger} onClick={() => call('manuallyTriggerMint', 'Manual mint', `Queue ON-CHAIN minting of NFTs + certificate for ${u.email}? It uses the wallet shown above.`)}>Manually trigger mint</button>
+          <button type='button' disabled={busy || !hasClaim} style={C.btnGhost} onClick={() => call('getUserProgressAdmin', 'Full status')}>Full status</button>
+          <button type='button' disabled={busy || !hasClaim} style={C.btnGhost} onClick={() => call('getLotusRewardStatus', 'LOTUS status')}>LOTUS status</button>
+          <button type='button' disabled={busy || !hasClaim} style={C.btnGhost} onClick={() => call('resetMintStarted', 'Reset “Mint All” lock', `Let ${u.email} press “Mint All” again?`)}>Reset “Mint All” lock</button>
+          <button type='button' disabled={busy || !hasClaim} style={C.btnGhost} onClick={() => call('retryLotusReward', 'Retry LOTUS', `Retry the LOTUS reward for ${u.email}?`)}>Retry LOTUS</button>
+          <button type='button' disabled={busy || !hasClaim} style={C.btnDanger} onClick={() => call('manuallyTriggerMint', 'Manual mint', `Queue ON-CHAIN minting of NFTs + certificate for ${u.email}? It uses the wallet shown above.`)}>Manually trigger mint</button>
         </div>
         {info && <div><div className='text-xs font-semibold mb-1'>{info.label}</div><Pre data={info.data} /></div>}
         <hr />
@@ -450,11 +462,13 @@ const AIKnowledge = ({ entries, settingsDocs }) => {
 
 /* ===================== Minting & LOTUS (uses your existing admin callables) ===================== */
 const Minting = () => {
+  const { hasClaim } = useContext(AdminCtx);
   const [q, setQ] = useState(null);
   const [lotus, setLotus] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
+    if (!hasClaim) return;
     setBusy(true);
     try { setQ(await callAdmin('getMintQueueStatus')); } catch (e) { toast.error(`Mint queue: ${e.message}`); }
     try { setLotus(await callAdmin('getLotusStats')); } catch (e) { toast.error(`LOTUS stats: ${e.message}`); }
@@ -470,6 +484,7 @@ const Minting = () => {
       load();
     } catch (e) { toast.error(e.message); }
   };
+  if (!hasClaim) return <NeedsBackend what='The minting & LOTUS tools' />;
   const sum = (q && q.summary) || {};
   const lotusRows = lotus ? Object.entries(lotus).filter(([k]) => k !== 'success') : [];
 
@@ -537,6 +552,7 @@ const AdminPage = () => {
   const [access, setAccess] = useState(null); // { state, email, detail, note }
   const [tab, setTab] = useState('overview');
   const [attempt, setAttempt] = useState(0);
+  const [sent, setSent] = useState(false);
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -544,14 +560,14 @@ const AdminPage = () => {
     let cancelled = false;
     (async () => {
       let a = await getAdminState(user);
-      // On the admin list but permission not on this login yet → activate it automatically
-      if (a.state === 'pending') {
+      // Optional upgrade: if the backend functions are deployed, also pick up the backend admin permission
+      // (needed only for the minting tools). If they are not deployed this simply fails and is ignored.
+      if (a.state === 'admin' && !a.hasClaim) {
         try {
           await callAdmin('claimAdminAccess');
           a = await getAdminState(user);
         } catch (e) {
-          a = { ...a, note: e.code === 'functions/not-found' || e.code === 'functions/internal' || /NOT_FOUND|not found/i.test(e.message || '')
-            ? 'deploy' : (e.message || 'Could not activate admin access') };
+          /* backend not deployed — fine */
         }
       }
       if (!cancelled) setAccess(a);
@@ -568,19 +584,23 @@ const AdminPage = () => {
       <ol className='list-decimal pl-5 space-y-1 text-sm'>
         <li>Firebase console → Firestore Database → <b>Start collection</b> → Collection ID <code>admins</code>.</li>
         <li>Document ID: exactly <code>{email}</code> (all lowercase, no spaces). Add any field, e.g. <code>email</code> = the same address.</li>
-        <li>Make sure the backend functions are deployed (<code>firebase deploy --only functions</code>), then press “Try again” below.</li>
+        <li>Press “Try again” below. You’ll then be asked to verify your email once — no backend deploy is needed.</li>
       </ol>
     );
     if (access.detail === 'rules') {
       title = 'Firestore rules need publishing';
       body = <>The database refused to read the admin list (permission denied) for <b>{email}</b>.</>;
       how = <p className='text-sm'>Publish the updated <code>firestore.rules</code> (it contains the <code>admins</code> block), then press “Try again”.</p>;
-    } else if (access.state === 'pending') {
-      title = 'Almost there';
-      body = <><b>{email}</b> is on the admin list, but admin access couldn’t be activated.</>;
-      how = access.note === 'deploy'
-        ? <p className='text-sm'>The backend function that activates admin access isn’t deployed yet. Run <code>firebase deploy --only functions</code> from your Firebase project folder, then press “Try again”.</p>
-        : <p className='text-sm'>{access.note || 'Log out, log back in, then try again.'}</p>;
+    } else if (access.state === 'verify') {
+      title = 'Verify your email';
+      body = <><b>{email}</b> is on the admin list. For security, admin access also needs a verified email address — a one-time step.</>;
+      how = (
+        <ol className='list-decimal pl-5 space-y-1 text-sm'>
+          <li>Press <b>Send verification email</b>.</li>
+          <li>Open the email (check spam too) and tap the link.</li>
+          <li>Come back here and press <b>I’ve verified — continue</b>.</li>
+        </ol>
+      );
     } else if (access.state === 'error') {
       title = 'Could not check access';
       body = <>{access.detail}</>;
@@ -593,17 +613,28 @@ const AdminPage = () => {
           <p>{body}</p>
           {how}
           <div className='flex gap-2 flex-wrap'>
-            <button type='button' style={C.btn} onClick={() => { setAccess(null); setAttempt((n) => n + 1); }}>Try again</button>
+            {access.state === 'verify' && (
+              <button
+                type='button'
+                style={C.btn}
+                onClick={() => sendVerify(user).then(() => { setSent(true); toast.success('Verification email sent — check your inbox'); }).catch((e) => toast.error(e.code === 'auth/too-many-requests' ? 'Too many requests — wait a few minutes and try again' : (e.message || 'Could not send the email')))}
+              >
+                {sent ? 'Send again' : 'Send verification email'}
+              </button>
+            )}
+            <button type='button' style={access.state === 'verify' ? C.btnGhost : C.btn} onClick={() => { setAccess(null); setAttempt((n) => n + 1); }}>
+              {access.state === 'verify' ? 'I’ve verified — continue' : 'Try again'}
+            </button>
             <Link to='/dashboard' style={C.btnGhost}>Back to dashboard</Link>
           </div>
         </div>
       </div>
     );
   }
-  return <AdminInner me={user.email} tab={tab} setTab={setTab} navigate={navigate} />;
+  return <AdminInner me={user.email} tab={tab} setTab={setTab} navigate={navigate} hasClaim={!!access.hasClaim} />;
 };
 
-const AdminInner = ({ me, tab, setTab, navigate }) => {
+const AdminInner = ({ me, tab, setTab, navigate, hasClaim }) => {
   const [rawUsers, usersLoaded] = useCollection('users');
   const [userProgress] = useCollection('userProgress');
   const users = useMemo(() => {
@@ -634,6 +665,7 @@ const AdminInner = ({ me, tab, setTab, navigate }) => {
     ['feedback', `Feedback (${feedback.length})`], ['minting', 'Minting & LOTUS'], ['ai', 'AI knowledge'], ['bot', 'Saved answers'], ['admins', 'Admins'],
   ];
   return (
+    <AdminCtx.Provider value={{ hasClaim }}>
     <div style={C.page}>
       <div className='flex flex-wrap items-center justify-between gap-2 px-4 pb-3' style={{ backgroundColor: 'var(--qa-header)', color: '#fff', paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
         <h1 className='font-bold text-lg'>1Billion2Web3 · Admin</h1>
@@ -661,6 +693,7 @@ const AdminInner = ({ me, tab, setTab, navigate }) => {
         {tab === 'admins' && <Admins admins={admins} me={me} />}
       </div>
     </div>
+    </AdminCtx.Provider>
   );
 };
 
